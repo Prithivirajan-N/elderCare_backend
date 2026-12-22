@@ -48,11 +48,36 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Caregiver connection
     caregiverId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
+
+    caregiverEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: "",
+    },
+
+    caregiverRelationship: {
+      type: String,
+      enum: ["Son", "Daughter", "Relative", ""],
+      default: "",
+    },
+    caregiverName: {
+  type: String,
+  trim: true,
+  default: "",
+},
+
+caregiverPhone: {
+  type: String,
+  trim: true,
+  default: "",
+},
 
     isActive: {
       type: Boolean,

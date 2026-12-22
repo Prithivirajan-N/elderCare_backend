@@ -18,7 +18,7 @@ const triggerSOS = async (req, res) => {
     // Create SOS record
     const sos = await SOS.create({
       userId: req.user._id,
-      caregiverId: req.user.caregiverId,
+      caregiverId: req.user.caregiverId || null,
       message: message || "Emergency! I need medical help.",
       location: location || {},
     });
@@ -34,7 +34,7 @@ const triggerSOS = async (req, res) => {
       });
 
       if (caregiver) {
-        // Save notification
+        // Create notification
         const notification = await Notification.create({
           userId: caregiver._id,
           title: "SOS Emergency Alert",
@@ -43,13 +43,28 @@ const triggerSOS = async (req, res) => {
           relatedId: sos._id,
         });
 
-        // Send real-time alert
+        // Send real-time notification
         const io = req.app.get("io");
 
-        io.to(`user:${caregiver._id}`).emit(
-          "newNotification",
-          notification
-        );
+        if (io) {
+          io.to(`user:${caregiver._id}`).emit(
+            "newNotification",
+            {
+              _id: notification._id,
+              title: notification.title,
+              message: notification.message,
+              type: notification.type,
+              relatedId: notification.relatedId,
+              createdAt: notification.createdAt,
+              senior: {
+                id: req.user._id,
+                name: req.user.name,
+                phone: req.user.phone,
+              },
+              location: sos.location,
+            }
+          );
+        }
 
         caregiverNotified = true;
       }
@@ -61,7 +76,10 @@ const triggerSOS = async (req, res) => {
       caregiverNotified,
       sos,
     });
+
   } catch (error) {
+    console.error("SOS Error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -89,6 +107,7 @@ const getSOSHistory = async (req, res) => {
       count: history.length,
       history,
     });
+
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -141,6 +160,7 @@ const updateSOSStatus = async (req, res) => {
       message: "SOS status updated successfully",
       sos,
     });
+
   } catch (error) {
     res.status(500).json({
       success: false,

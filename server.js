@@ -17,7 +17,7 @@ const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
 // CORS configuration
 const corsOptions = {
-  origin: CLIENT_URL,
+  origin: CLIENT_URL.split(",").map(url => url.trim()),
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"],
 };
@@ -32,7 +32,7 @@ const io = new Server(server, {
 
 app.set("io", io);
 
-// Authenticate Socket.IO connections
+// Socket authentication
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth.token;
@@ -41,7 +41,11 @@ io.use(async (socket, next) => {
       return next(new Error("Authentication token missing"));
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
     const user = await User.findById(decoded.id);
 
     if (!user || !user.isActive) {
@@ -50,21 +54,29 @@ io.use(async (socket, next) => {
 
     socket.user = user;
     next();
+
   } catch (error) {
+    console.error("Socket authentication error:", error.message);
     next(new Error("Invalid socket authentication"));
   }
 });
 
-// Join personal notification room
+// Personal notification room
 io.on("connection", (socket) => {
-  const userRoom = `user:${socket.user._id}`;
+  const userRoom = `user:${socket.user._id.toString()}`;
 
   socket.join(userRoom);
 
-  console.log(`${socket.user.name} connected to Socket.IO`);
+  console.log(
+    `${socket.user.name} connected to Socket.IO`
+  );
+
+  console.log(`Joined room: ${userRoom}`);
 
   socket.on("disconnect", () => {
-    console.log(`${socket.user.name} disconnected`);
+    console.log(
+      `${socket.user.name} disconnected from Socket.IO`
+    );
   });
 });
 
@@ -92,7 +104,7 @@ app.use((req, res) => {
   });
 });
 
-// Start server after MongoDB connection
+// Start server
 const PORT = process.env.PORT || 8004;
 
 const startServer = async () => {
@@ -102,8 +114,13 @@ const startServer = async () => {
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
+
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    console.error(
+      "Server startup failed:",
+      error.message
+    );
+
     process.exit(1);
   }
 };
